@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DormKey</title>
+<meta name="claude:search" content="DormKey — университет жатақханасына онлайн орналасу прототипі: студент өтінім береді, құжат жүктейді, бөлмені қабат жоспарынан таңдайды, келісімшартқа қол қойып, демо төлем жасап, кілт алуға QR билет алады. Комендант панелінде құжат тексеріп, кілт береді. BPMN as-is/to-be модельдері мен KPI дашборды бар. Қазақша, орысша және ағылшынша, BPM курстық жобасы.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly, precise campus service — calm work tool with a warm building on top
+   IDEA: the dorm itself as a live board — every lit window is an occupied room
+   PICTURE: two brick blocks whose windows light up from real booking data
+   COLOUR and TYPE: brick #b8432b dominant, cobalt #2a52be support, sun #f4b400 lit windows; Montserrat 800 + Inter
+   LAYOUT: sticky nav, one view at a time (hash routes), stepper for students, queue board for staff */
+:root{color-scheme:light dark;--bg:light-dark(#fbf8f5,#14110f);--card:light-dark(#fff,#1f1a17);--ink:light-dark(#1d1a18,#f2ece6);--mut:light-dark(#6d655e,#a99f96);--line:light-dark(#e8dfd6,#3a322c);--brick:light-dark(#b8432b,#d9603f);--cob:light-dark(#2a52be,#7f9dff);--sun:#f4b400;--ok:light-dark(#1f7a4a,#5fd08f);--bad:light-dark(#b3261e,#ff8a80);--soft:light-dark(#f3ebe3,#2a231f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Montserrat,Inter,sans-serif;line-height:1.1;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,52px);font-weight:800}h2{font-size:clamp(24px,3vw,32px);font-weight:800}h3{font-size:18px;font-weight:600}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.mut{color:var(--mut)}.small{font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+button,.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--brick);border-color:var(--brick);color:#fff}button.cob{background:var(--cob);border-color:var(--cob);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+input,select,textarea{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:100%}
+label{display:block;font-size:14px;font-weight:500;margin:0 0 4px}
+.grid{display:grid;gap:16px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;background:var(--soft);white-space:nowrap}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600}td.n,th.n{text-align:right;white-space:nowrap}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:6px;align-items:center;padding:8px max(5vw,16px);flex-wrap:wrap}
+nav .logo{font:800 17px Montserrat,sans-serif;margin-right:auto;display:flex;gap:8px;align-items:center;color:var(--ink);text-decoration:none}
+nav .logo svg{width:34px;height:34px;flex:none;filter:drop-shadow(0 2px 3px rgb(0 0 0/.18))}nav .logo b{font:800 20px Montserrat,sans-serif;letter-spacing:-.02em}nav .logo b span{color:var(--brick)}
+nav a.v{padding:10px 12px;border-radius:9px;color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
+nav a.v[aria-current]{background:var(--soft);color:var(--brick)}
+.lang{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}.lang button{border:0;border-radius:0;min-height:38px;padding:0 10px;font-size:13px}.lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.themeBtn{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid #e6ddd3;box-shadow:0 2px 6px rgb(0 0 0/.08);transition:background .25s}
+.themeBtn svg{width:24px;height:24px}.themeBtn .moon{display:none}
+.themeBtn.dark{background:#16224a;border-color:#2c3a6e}.themeBtn.dark .sun{display:none}.themeBtn.dark .moon{display:block}
+@media(max-width:700px){nav .logo{width:auto;flex:1 1 100%}nav .logo{order:0}.themeBtn{position:absolute;top:8px;right:max(5vw,16px)}nav .wrap{position:relative}}
+@media(max-width:700px){nav .logo{width:100%}nav a.v{padding:8px 9px;font-size:14px}}
+</style>
+<nav><div class="wrap">
+<a class="logo" href="#home" aria-label="DormKey"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="var(--brick)"/><path d="M20 7.5 32 17v15.5H8V17z" fill="#fff"/><path d="M20 7.5 32 17h-3.2L20 10.3 11.2 17H8z" fill="#f4b400"/><circle cx="20" cy="21" r="3.6" fill="var(--brick)"/><path d="M18.3 23.6h3.4l1.2 5.6h-5.8z" fill="var(--brick)"/></svg><b>Dorm<span>Key</span></b></a>
+<a class="v" href="#home" data-t="nHome"></a><a class="v" href="#apply" data-t="nApply"></a><a class="v" href="#staff" data-t="nStaff"></a><a class="v" href="#process" data-t="nProc"></a><a class="v" href="#kpi" data-t="nKpi"></a>
+<div class="lang"><button data-l="kz">ҚАЗ</button><button data-l="ru">РУС</button><button data-l="en">ENG</button></div>
+<button id="themeBtn" class="themeBtn" type="button" aria-label="Тема"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="#f4b400"/><g stroke="#f4b400" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></g></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.4 8.4 0 1 0 10.8 10.8z" fill="#f6e7a8"/><circle cx="17.5" cy="5.5" r="1" fill="#f6e7a8"/><circle cx="20" cy="9" r=".7" fill="#f6e7a8"/></svg></button>
+</div></nav>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(20px,4vw,48px);align-items:center}
+.hero .fig{min-height:360px;border-radius:18px;overflow:hidden;background:linear-gradient(#cfe0ff,#fbe6d4);}
+:root.night .hero .fig{background:linear-gradient(#0d1530,#2a1a14)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+.stats b{display:block;font:800 clamp(24px,3vw,32px) Montserrat,sans-serif;color:var(--brick)}
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;counter-reset:f}
+.flow div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.flow b{display:block;font-family:Montserrat;font-size:15px;margin-bottom:4px}
+@media(max-width:900px){.hero{grid-template-columns:1fr}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<section id="v-home" class="view band"><div class="wrap">
+<div class="hero">
+<div>
+<h1 data-t="hTitle"></h1>
+<p class="mut" data-t="hLead" style="font-size:17px;max-width:60ch"></p>
+<div class="stats"><div><b id="stFree">–</b><span class="small mut" data-t="stFree"></span></div><div><b id="stApps">–</b><span class="small mut" data-t="stApps"></span></div><div><b id="stCyc">–</b><span class="small mut" data-t="stCyc"></span></div></div>
+<div class="row"><button class="pri" onclick="location.hash='apply'" data-t="ctaApply"></button><button onclick="location.hash='staff'" data-t="ctaStaff"></button></div>
+</div>
+<div class="fig" id="heroFig" role="img" aria-label="Жатақхана ғимараты: жарық терезелер — бос емес бөлмелер"><svg id="heroSvg"></svg></div>
+</div>
+<h2 style="margin-top:44px" data-t="howTitle"></h2>
+<div class="flow" id="flow"></div>
+<p class="small mut" style="margin-top:18px" data-t="disclaimer"></p>
+</div></section>
+
+<style>
+.steps{display:flex;gap:6px;margin:0 0 20px;flex-wrap:wrap}
+.steps span{flex:1 1 110px;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:13px;font-weight:600;color:var(--mut)}
+.steps span.on{background:var(--brick);color:#fff}.steps span.done{background:color-mix(in srgb,var(--ok) 18%,var(--card));color:var(--ok)}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(max-width:600px){.f2{grid-template-columns:1fr}}
+.docstat{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-weight:600;font-size:15px}.docstat .dbar{flex:1 1 160px;height:10px;border-radius:99px;background:var(--soft);overflow:hidden}.docstat .dbar i{display:block;height:100%;background:var(--brick);transition:width .3s}.docstat.ok{color:var(--ok)}.docstat.ok .dbar i{background:var(--ok)}
+.file{border:1.5px dashed var(--line);border-radius:12px;padding:12px}.file.ok{border-color:var(--ok);border-style:solid}
+.floors{display:flex;gap:6px;margin:10px 0}
+.rooms{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+@media(max-width:600px){.rooms{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.room{border:1.5px solid var(--line);border-radius:12px;padding:10px;text-align:left;min-height:84px;background:var(--card)}
+.room .beds{display:flex;gap:4px;margin-top:8px}.room .beds i{width:14px;height:14px;border-radius:4px;background:var(--line)}.room .beds i.t{background:var(--brick)}
+.room[aria-pressed=true]{border-color:var(--cob);box-shadow:0 0 0 3px color-mix(in srgb,var(--cob) 30%,transparent)}
+.room.full{opacity:.5}
+canvas.sig{width:100%;height:160px;border:1.5px dashed var(--line);border-radius:12px;background:var(--card);touch-action:none;display:block}
+.bill td{padding:8px 4px}.bill tr:last-child td{border-bottom:0}
+.contract{max-height:240px;overflow:auto;background:var(--soft);border-radius:12px;padding:14px 18px;font-size:14px}
+.ticket{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;border:2px solid var(--ink);border-radius:18px;padding:22px;background:var(--card);position:relative}
+.ticket .code{font:800 clamp(30px,6vw,44px) Montserrat;letter-spacing:.02em;color:var(--brick)}
+#qr{background:#fff;padding:10px;border-radius:10px;width:180px;height:180px}#qr img,#qr canvas{width:160px!important;height:160px!important}
+@media(max-width:600px){.ticket{grid-template-columns:1fr;justify-items:start}}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}@media(max-width:600px){.slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.slot{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;min-height:64px;text-align:left}.slot span{font-size:13px;font-weight:500;color:var(--ok)}.slot span.low{color:var(--bad)}.slot i{position:absolute;left:0;bottom:0;height:4px;background:var(--brick)}.slot[aria-pressed=true]{border-color:var(--cob);box-shadow:0 0 0 3px color-mix(in srgb,var(--cob) 30%,transparent)}
+.stars button{font-size:26px;min-width:44px;padding:0;border:0;background:none;color:var(--line)}.stars button.on{color:var(--sun)}
+.note{padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--cob) 10%,var(--card));border:1px solid color-mix(in srgb,var(--cob) 30%,var(--line))}
+.note.bad{background:color-mix(in srgb,var(--bad) 10%,var(--card));border-color:color-mix(in srgb,var(--bad) 35%,var(--line))}
+</style>
+<section id="v-apply" class="view band" hidden><div class="wrap" style="max-width:900px">
+<h1 data-t="aTitle"></h1>
+<div class="steps" id="steps"></div>
+<div id="applyBody"></div>
+</div></section>
+
+<style>
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.q{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:14px;align-items:start;padding:14px 0;border-bottom:1px solid var(--line)}
+@media(max-width:760px){.q{grid-template-columns:1fr}}
+.today{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}@media(max-width:800px){.today{grid-template-columns:repeat(3,minmax(0,1fr))}}.today div{position:relative;overflow:hidden;background:var(--soft);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}.today b{font-size:14px;white-space:nowrap}.today i{position:absolute;left:0;bottom:0;height:4px;background:var(--cob)}
+.docs{display:flex;gap:6px;flex-wrap:wrap}.docs span{font-size:13px;padding:2px 8px;border-radius:7px;background:var(--soft)}
+</style>
+<section id="v-staff" class="view band" hidden><div class="wrap">
+<h1 data-t="sTitle"></h1>
+<p class="mut" data-t="sLead"></p>
+<div class="card row" style="margin:16px 0">
+<div style="flex:1 1 240px"><label for="scan" data-t="scanL"></label><input id="scan" placeholder="D-1234" autocomplete="off"></div>
+<button class="cob" id="scanBtn" style="align-self:end" data-t="scanB"></button>
+<div id="scanMsg" class="small" style="flex-basis:100%"></div>
+</div>
+<div class="card" style="margin-bottom:8px"><h3 data-t="todayT"></h3><div class="today" id="today"></div></div>
+<div class="tabs" id="sTabs"></div>
+<div id="queue"></div>
+</div></section>
+
+<style>
+.lanes{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+.lanes svg text{font:12px Inter,sans-serif;fill:var(--ink)}
+.imp td:first-child{font-weight:600}
+</style>
+<section id="v-process" class="view band" hidden><div class="wrap">
+<h1 data-t="pTitle"></h1>
+<p class="mut" data-t="pLead" style="max-width:70ch"></p>
+<h2 style="margin-top:26px" data-t="asisT"></h2>
+<p class="small mut" data-t="asisD"></p>
+<div class="lanes scroll"><svg id="bpAsis"></svg></div>
+<h2 style="margin-top:30px" data-t="tobeT"></h2>
+<p class="small mut" data-t="tobeD"></p>
+<div class="lanes scroll"><svg id="bpTobe"></svg></div>
+<h2 style="margin-top:30px" data-t="impT"></h2>
+<table class="stack imp"><thead><tr><th data-t="impP"></th><th data-t="impM"></th><th data-t="impS"></th><th data-t="impK"></th></tr></thead><tbody id="impBody"></tbody></table>
+</div></section>
+
+<style>
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}
+.kpis .card b{display:block;font:800 clamp(24px,3vw,32px) Montserrat;white-space:nowrap}
+@media(max-width:800px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cmp{display:grid;gap:14px}.cmp .r{display:grid;grid-template-columns:minmax(120px,200px) minmax(0,1fr);gap:12px;align-items:center}
+.bar{height:22px;border-radius:6px;display:flex;align-items:center;padding:0 8px;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;min-width:fit-content;margin:3px 0}
+.bar.a{background:var(--mut)}.bar.b{background:var(--brick)}
+.days{display:flex;align-items:flex-end;gap:8px;height:320px;padding-top:20px}
+.days div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:12px;color:var(--mut)}
+.days i{width:100%;max-width:46px;background:var(--cob);border-radius:6px 6px 0 0;display:block}
+.k2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px}
+@media(max-width:860px){.k2{grid-template-columns:1fr}}
+.asis input{min-height:38px;padding:4px 8px;text-align:right;max-width:110px}
+</style>
+<section id="v-kpi" class="view band" hidden><div class="wrap">
+<h1 id="kTitle"></h1>
+<p class="mut" id="kSrc"></p>
+<div class="kpis" id="kpis"></div>
+<div class="k2">
+<div class="card"><h3 data-t="dayT"></h3><div class="days" id="days"></div></div>
+<div class="card"><h3 data-t="funT"></h3><div id="funnel"></div>
+<div class="row" style="margin-top:20px"><button class="cob" id="demoBtn" data-t="demo"></button><button id="clearDemo" data-t="clearDemo"></button><button id="csvBtn" data-t="csv"></button></div>
+<div id="dataMsg" class="small mut" style="margin-top:8px"></div>
+</div>
+</div>
+</div></section>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+{
+const T={kz:{brand:'DormKey',nHome:'Басты',nApply:'Студентке',nStaff:'Комендант',nProc:'Процесс',nKpi:'KPI',
+hTitle:'Жатақханаға орналасу — бір сапармен',hLead:'Бұрын студент деканат, комендант пен банк арасында бірнеше күн жүгіретін. Енді өтінім, құжат, бөлме таңдау, келісімшарт пен төлем — онлайн. Жатақханаға бір-ақ рет, кілт алуға келесіз.',
+stFree:'бос төсек-орын',stApps:'өтінім жүйеде',stCyc:'орташа цикл (өтінім → кілт)',ctaApply:'Өтінім беру',ctaStaff:'Комендант панелі',howTitle:'Қалай жұмыс істейді',
+disclaimer:'Бұл BPM курсының студенттік прототипі, ресми қызмет емес. Төлем — демо батырма, нақты ақша алынбайды. Деректер тек осы браузерде сақталады.',
+f:[['Өтінім','ЖСН, факультет, курс, байланыс'],['Құжаттар','Куәлік, 3×4 фото, 075/у анықтама, флюорография'],['Бөлме','Қабат жоспарынан төсек-орынды броньдау'],['Келісімшарт','Экранда электрондық қолтаңба'],['Төлем','Семестр не жыл үшін онлайн'],['QR билет','Коменданттан кілтті бір сапармен алу']],
+aTitle:'Жатақханаға өтінім',st:['Өтінім','Бөлме','Тексеру','Келісімшарт','Төлем','QR билет'],
+fName:'Аты-жөні',fSid:'Студенттік ID',fFac:'Факультет',fSpec:'Мамандық',fCourse:'Курс',fPhone:'Телефон',fGender:'Жынысы',m:'Ер',w:'Әйел',fPriv:'Жеңілдік санаты',priv:['Жоқ','Толық емес отбасынан','Мүгедектігі бар','Көпбалалы отбасы','Басқа қаладан 1-курс'],fNote:'Тілек (міндетті емес)',
+docs:{id:'Жеке куәлік',photo:'Фото 3×4',med:'075/у анықтама',flu:'Флюорография'},pick:'Файл таңдау',fileReq:'Барлық 4 құжатты жүктеңіз',docsLeft:n=>`Тағы ${n} құжат қалды`,docsAll:'Барлық құжат сәтті тіркелді',miss:'Толтырылмаған:',missPh:'телефон толық емес',missCons:'келісім белгісі',sent:'Жіберілуде…',consent:'Деректерімді өңдеуге келісемін',submit:'Өтінімді жіберу',
+roomT:'Бөлмені таңдаңыз',roomD:'Бөлме құжат тексеріліп жатқанда броньдалады — уақыт үнемделеді. Қызыл — бос емес орын.',block:'Блок',floor:'қабат',free:'бос',full:'толы',reserve:'Броньдау',changeRoom:'Бөлмені ауыстыру',
+waitT:'Құжаттар тексерілуде',waitD:'Комендант құжаттарды тексергенде осы бет өзі жаңарады. Демо үшін «Комендант» бетін басқа қойындыда ашыңыз.',yourRoom:'Сіздің бөлмеңіз',code:'Өтінім коды',
+rejT:'Құжаттар қайтарылды',rejD:'Себебі:',reupload:'Түзетілген құжаттарды жүктеп, қайта жіберіңіз.',resend:'Қайта жіберу',
+conT:'Тұру келісімшарты',sign:'Осы жерге қол қойыңыз',clear:'Тазалау',agree:'Келісімшартпен таныстым және келісемін',signBtn:'Қол қою',
+payT:'Төлем',livT:'Тұру ақысы',mealT:'Тамақтану',mealOpt:'Тамақтануды қосу (асхана, күніне 3 рет)',period:'Мерзім',sem:'1 семестр (4 ай)',year:'Оқу жылы (9 ай)',perM:'₸/ай',total:'Барлығы',payBtn:'Демо төлем',payNote:'Демо: карта деректері сұралмайды, ақша алынбайды.',
+tikT:'Кілт алу билеті',tikD:'QR-ды комендантқа көрсетіңіз.',pickT:'Кілт алу уақытын таңдаңыз',pickD:'Әр уақыт аралығына 100 орын. Толған уақыт сұр түсті болады.',slotLeft:n=>`${n} орын қалды`,slotFull:'Орын жоқ',yourSlot:'Сіздің уақытыңыз',noSlot:'Уақыт әлі таңдалмаған',change:'Ауыстыру',wd:['Жс','Дс','Сс','Ср','Бс','Жм','Сб'],todayT:'Бүгінгі кілт беру кестесі',slot:'Кілт алу уақыты',doneT:'Құттықтаймыз! Кілт берілді.',rate:'Процесті бағалаңыз',thanks:'Рақмет!',newApp:'Жаңа өтінім (демо)',
+sTitle:'Комендант панелі',sLead:'Құжаттарды тексеру, бөлмені растау және QR бойынша кілт беру. Әр әрекеттің уақыты KPI үшін жазылады.',scanL:'QR / өтінім кодын енгізіңіз',scanB:'Кілт беру',
+tabs:{submitted:'Тексеруге',docs_rej:'Қайтарылған',docs_ok:'Төлем күтуде',paid:'Кілтке дайын',key:'Аяқталды'},
+approve:'Құжаттар дұрыс',reject:'Қайтару',reasons:['Фото сапасы нашар','075/у анықтама мерзімі өткен','Флюорография жоқ','Куәлік оқылмайды'],giveKey:'Кілт берілді',noRoom:'бөлме таңдалмаған',waiting:'күтуде',empty:'Бұл тізім бос.',
+scanOk:'Кілт берілді:',scanNo:'Мұндай код жоқ.',scanNotPaid:'Төлем әлі жасалмаған.',scanDone:'Кілт бұрын берілген.',
+pTitle:'Процесс: as-is → to-be',pLead:'Процесс BPMN нотациясымен сызылды: жолақтар — кім жауапты, тіктөртбұрыш — тапсырма, ромб — шешім, шеңбер — басы/соңы.',
+asisT:'As-is: қазіргі қағаз процесі',asisD:'Студент 4 бөлімге кемінде 5 рет келеді, құжаттар қолмен тексеріледі, қате болса қайта кезекке тұрады.',
+tobeT:'To-be: онлайн процесс',tobeD:'Бөлме таңдау мен құжат тексеру қатар жүреді; төлем мен келісімшарт онлайн; студент тек кілт алуға келеді.',
+impT:'Жақсартулар (лекция 7: Eliminate / Automate / Simplify / Parallelize)',impP:'Мәселе (as-is)',impM:'Әдіс',impS:'Шешім (to-be)',impK:'KPI',
+imp:[['Деканатқа жолдама үшін бөлек сапар','Eliminate','Деканат кезеңі алынды, өтінім бірден жүйеге түседі','Келу саны'],['Құжаттар қолмен тексеріледі, қате кеш анықталады','Automate','Жүктеу кезінде міндетті файлдар тексеріледі, себебі бар қайтару','Қайта өңдеу үлесі'],['Бөлме тексеруден кейін ғана беріледі','Parallelize','Бронь құжат тексерумен қатар','Цикл уақыты'],['Банкке барып, түбіртекті әкелу','Automate','Онлайн төлем, статус өзі жаңарады','Студент уақыты'],['Қағаз келісімшарт, түрлі бланк','Simplify','Бір электрондық келісімшарт + қолтаңба','Студент уақыты'],['Кілт беру кезегі','Simplify','QR + алдын ала уақыт аралығы','Кілт беру уақыты']],
+kTitleLive:'KPI: өлшенген нәтижелер',kSrc:(n,d)=>`Дереккөз: жүйедегі ${n} өтінімнің уақыт белгілері${d?` (оның ${d} — симуляция)`:''}.`,
+k:['Орташа цикл','Құжат тексеру күтуі','Қайта өңдеу үлесі','Қанағаттану'],kd:['өтінім → кілт','өтінім → шешім','қайтарылған құжаттар','орташа баға, 5-тен'],
+cmpT:'As-is мен to-be салыстыру',cmpD:'Сұр — as-is (бақылау), қызыл — to-be (жүйе өлшемі).',cmpR:['Студент уақыты, мин','Келу саны','Цикл, күн'],
+dayT:'Күніне берілген кілттер (соңғы 7 күн)',asisTbl:'As-is өлшемдері (өңдеуге болады)',asisNote:'Мысал мәндер — өз секундомер бақылауларыңызды енгізіңіз.',colStep:'Қадам',colMin:'Мин',colVis:'Сапар',asisDays:'Барлық цикл, күн',reset:'Мысалға қайтару',
+asis:['Деканатта кезек және өтініш','Комендантқа құжат тапсыру','Бөлме тағайындау','Банкте төлеу','Түбіртек әкелу, келісімшарт','Кілт алу'],
+funT:'Статус бойынша өтінімдер',dataT:'Деректер',dataD:'Қорғауға дейін нақты сынақ өткізіңіз: достарыңызға өтінім бергізіп, комендант ретінде өңдеңіз. Симуляция тек жүйені көрсету үшін және бөлек белгіленеді.',
+demo:'Симуляция қосу (14)',clearDemo:'Симуляцияны өшіру',csv:'Лог CSV көшіру',copied:'CSV буферге көшірілді — Excel-ге қойыңыз.',copyFail:'Көшіру мүмкін болмады.',
+foot:'DormKey — жатақханаға онлайн орналасу, B1 BPM жобасы (Track 4, Week 7). Студенттік прототип, ресми университет қызметі емес. Деректер localStorage-та осы браузерде ғана сақталады.',
+min:'мин',h:'сағ',d:'күн',none:'—'},
+ru:{brand:'DormKey',nHome:'Главная',nApply:'Студенту',nStaff:'Комендант',nProc:'Процесс',nKpi:'KPI',
+hTitle:'Заселение в общежитие — за один визит',hLead:'Раньше студент несколько дней ходил между деканатом, комендантом и банком. Теперь заявка, документы, выбор комнаты, договор и оплата — онлайн. В общежитие вы приходите один раз — за ключом.',
+stFree:'свободных мест',stApps:'заявок в системе',stCyc:'средний цикл (заявка → ключ)',ctaApply:'Подать заявку',ctaStaff:'Панель коменданта',howTitle:'Как это работает',
+disclaimer:'Это студенческий прототип курса BPM, не официальный сервис. Оплата — демо-кнопка, деньги не списываются. Данные хранятся только в этом браузере.',
+f:[['Заявка','ИИН, факультет, курс, контакты'],['Документы','Удостоверение, фото 3×4, справка 075/у, флюорография'],['Комната','Бронь места по плану этажа'],['Договор','Электронная подпись на экране'],['Оплата','Онлайн за семестр или год'],['QR-билет','Ключ у коменданта за один визит']],
+aTitle:'Заявка в общежитие',st:['Заявка','Комната','Проверка','Договор','Оплата','QR-билет'],
+fName:'ФИО',fSid:'Студенческий ID',fFac:'Факультет',fSpec:'Специальность',fCourse:'Курс',fPhone:'Телефон',fGender:'Пол',m:'Муж.',w:'Жен.',fPriv:'Льготная категория',priv:['Нет','Из неполной семьи','Инвалидность','Многодетная семья','1 курс из другого города'],fNote:'Пожелание (необязательно)',
+docs:{id:'Удостоверение',photo:'Фото 3×4',med:'Справка 075/у',flu:'Флюорография'},pick:'Выбрать файл',fileReq:'Загрузите все 4 документа',docsLeft:n=>`Осталось ${n} ${n===1?'документ':'документа'}`,docsAll:'Все документы успешно загружены',miss:'Не заполнено:',missPh:'телефон не полностью',missCons:'отметка согласия',sent:'Отправка…',consent:'Согласен на обработку данных',submit:'Отправить заявку',
+roomT:'Выберите комнату',roomD:'Комната бронируется, пока проверяют документы — так экономится время. Красное — занятое место.',block:'Блок',floor:'этаж',free:'свободно',full:'занято',reserve:'Забронировать',changeRoom:'Сменить комнату',
+waitT:'Документы на проверке',waitD:'Страница обновится сама, когда комендант проверит документы. Для демо откройте «Комендант» в другой вкладке.',yourRoom:'Ваша комната',code:'Код заявки',
+rejT:'Документы возвращены',rejD:'Причина:',reupload:'Загрузите исправленные документы и отправьте снова.',resend:'Отправить снова',
+conT:'Договор проживания',sign:'Подпишите здесь',clear:'Очистить',agree:'Я ознакомился с договором и согласен',signBtn:'Подписать',
+payT:'Оплата',livT:'Проживание',mealT:'Питание',mealOpt:'Добавить питание (столовая, 3 раза в день)',period:'Период',sem:'1 семестр (4 мес.)',year:'Учебный год (9 мес.)',perM:'₸/мес',total:'Итого',payBtn:'Демо-оплата',payNote:'Демо: данные карты не запрашиваются, деньги не списываются.',
+tikT:'Билет на получение ключа',tikD:'Покажите QR коменданту.',pickT:'Выберите время получения ключа',pickD:'На каждый интервал 100 мест. Заполненное время становится серым.',slotLeft:n=>{const m=n%10,c=n%100;return `Осталось ${n} ${m===1&&c!==11?'место':m>=2&&m<=4&&(c<12||c>14)?'места':'мест'}`},slotFull:'Мест нет',yourSlot:'Ваше время',noSlot:'Время ещё не выбрано',change:'Изменить',wd:['Вс','Пн','Вт','Ср','Чт','Пт','Сб'],todayT:'График выдачи ключей на сегодня',slot:'Время получения ключа',doneT:'Поздравляем! Ключ выдан.',rate:'Оцените процесс',thanks:'Спасибо!',newApp:'Новая заявка (демо)',
+sTitle:'Панель коменданта',sLead:'Проверка документов, подтверждение комнаты и выдача ключа по QR. Время каждого действия записывается для KPI.',scanL:'Введите QR / код заявки',scanB:'Выдать ключ',
+tabs:{submitted:'На проверку',docs_rej:'Возвращены',docs_ok:'Ждут оплату',paid:'Готовы к ключу',key:'Завершены'},
+approve:'Документы верны',reject:'Вернуть',reasons:['Плохое качество фото','Справка 075/у просрочена','Нет флюорографии','Удостоверение нечитаемо'],giveKey:'Ключ выдан',noRoom:'комната не выбрана',waiting:'ждёт',empty:'Список пуст.',
+scanOk:'Ключ выдан:',scanNo:'Такого кода нет.',scanNotPaid:'Оплата ещё не проведена.',scanDone:'Ключ уже выдан.',
+pTitle:'Процесс: as-is → to-be',pLead:'Процесс нарисован в нотации BPMN: дорожки — кто отвечает, прямоугольник — задача, ромб — решение, круг — начало/конец.',
+asisT:'As-is: текущий бумажный процесс',asisD:'Студент посещает 4 отдела минимум 5 раз, документы проверяются вручную, при ошибке — снова в очередь.',
+tobeT:'To-be: онлайн-процесс',tobeD:'Выбор комнаты и проверка документов идут параллельно; оплата и договор онлайн; студент приходит только за ключом.',
+impT:'Улучшения (лекция 7: Eliminate / Automate / Simplify / Parallelize)',impP:'Проблема (as-is)',impM:'Метод',impS:'Решение (to-be)',impK:'KPI',
+imp:[['Отдельный визит в деканат за направлением','Eliminate','Этап деканата убран, заявка сразу в системе','Число визитов'],['Документы проверяются вручную, ошибки находят поздно','Automate','Проверка обязательных файлов при загрузке, возврат с причиной','Доля переделок'],['Комнату дают только после проверки','Parallelize','Бронь параллельно с проверкой','Время цикла'],['Поход в банк и принос квитанции','Automate','Онлайн-оплата, статус обновляется сам','Время студента'],['Бумажный договор, разные бланки','Simplify','Один электронный договор + подпись','Время студента'],['Очередь за ключом','Simplify','QR + заранее выбранный слот','Время выдачи ключа']],
+kTitleLive:'KPI: измеренные результаты',kSrc:(n,d)=>`Источник: временные метки ${n} заявок в системе${d?` (из них ${d} — симуляция)`:''}.`,
+k:['Средний цикл','Ожидание проверки','Доля переделок','Удовлетворённость'],kd:['заявка → ключ','заявка → решение','возвращённые документы','средняя оценка из 5'],
+cmpT:'Сравнение as-is и to-be',cmpD:'Серое — as-is (наблюдение), красное — to-be (замер системы).',cmpR:['Время студента, мин','Число визитов','Цикл, дней'],
+dayT:'Выдано ключей по дням (последние 7)',asisTbl:'Замеры as-is (можно редактировать)',asisNote:'Значения-примеры — введите свои замеры с секундомером.',colStep:'Шаг',colMin:'Мин',colVis:'Визит',asisDays:'Весь цикл, дней',reset:'Вернуть пример',
+asis:['Очередь и заявление в деканате','Сдача документов коменданту','Назначение комнаты','Оплата в банке','Квитанция и договор','Получение ключа'],
+funT:'Заявки по статусам',dataT:'Данные',dataD:'До защиты проведите реальный тест: пусть друзья подадут заявки, а вы обработаете их как комендант. Симуляция только для показа и помечается отдельно.',
+demo:'Добавить симуляцию (14)',clearDemo:'Удалить симуляцию',csv:'Копировать лог CSV',copied:'CSV скопирован — вставьте в Excel.',copyFail:'Не удалось скопировать.',
+foot:'DormKey — онлайн-заселение в общежитие, проект BPM B1 (Track 4, Week 7). Студенческий прототип, не официальный сервис университета. Данные хранятся в localStorage только в этом браузере.',
+min:'мин',h:'ч',d:'дн',none:'—'},
+en:{brand:'DormKey',nHome:'Home',nApply:'Students',nStaff:'Warden',nProc:'Process',nKpi:'KPI',
+hTitle:'Move into the dorm in a single visit',hLead:'Students used to spend days going between the dean’s office, the warden and the bank. Now the application, documents, room choice, contract and payment are all online. You come to the dorm once — to pick up your key.',
+stFree:'free beds',stApps:'applications in the system',stCyc:'average cycle (application → key)',ctaApply:'Apply now',ctaStaff:'Warden panel',howTitle:'How it works',
+disclaimer:'This is a student prototype for a BPM course, not an official service. Payment is a demo button; no money is charged. Data is stored only in this browser.',
+f:[['Application','IIN, faculty, year, contacts'],['Documents','ID card, 3×4 photo, 075/u certificate, fluorography'],['Room','Reserve a bed on the floor plan'],['Contract','Electronic signature on screen'],['Payment','Online for a semester or a year'],['QR ticket','Get your key from the warden in one visit']],
+aTitle:'Dorm application',st:['Application','Room','Review','Contract','Payment','QR ticket'],
+fName:'Full name',fSid:'Student ID',fFac:'Faculty',fSpec:'Major',fCourse:'Year',fPhone:'Phone',fGender:'Gender',m:'Male',w:'Female',fPriv:'Priority category',priv:['None','Single-parent family','Disability','Large family','1st year from another city'],fNote:'Note (optional)',
+docs:{id:'ID card',photo:'3×4 photo',med:'075/u certificate',flu:'Fluorography'},pick:'Choose file',fileReq:'Upload all 4 documents',docsLeft:n=>`${n} ${n===1?'document':'documents'} left`,docsAll:'All documents uploaded successfully',miss:'Missing:',missPh:'phone number incomplete',missCons:'consent checkbox',sent:'Sending…',consent:'I agree to the processing of my personal data',submit:'Submit application',
+roomT:'Choose a room',roomD:'Your room is reserved while your documents are being reviewed — this saves time. Red means the bed is taken.',block:'Block',floor:'floor',free:'free',full:'full',reserve:'Reserve',changeRoom:'Change room',
+waitT:'Documents under review',waitD:'This page updates by itself once the warden reviews your documents. For the demo, open “Warden” in another tab.',yourRoom:'Your room',code:'Application code',
+rejT:'Documents returned',rejD:'Reason:',reupload:'Upload the corrected documents and submit again.',resend:'Submit again',
+conT:'Accommodation contract',sign:'Sign here',clear:'Clear',agree:'I have read and agree to the contract',signBtn:'Sign',
+payT:'Payment',livT:'Accommodation',mealT:'Meals',mealOpt:'Add meals (canteen, 3 times a day)',period:'Period',sem:'1 semester (4 months)',year:'Academic year (9 months)',perM:'₸/month',total:'Total',payBtn:'Demo payment',payNote:'Demo: no card details are requested and no money is charged.',
+tikT:'Key pickup ticket',tikD:'Show the QR code to the warden.',pickT:'Choose your key pickup time',pickD:'Each time slot has 100 places. Full slots turn grey.',slotLeft:n=>`${n} ${n===1?'place':'places'} left`,slotFull:'Full',yourSlot:'Your time',noSlot:'No time selected yet',change:'Change',wd:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],todayT:'Today’s key pickup schedule',slot:'Key pickup time',doneT:'Congratulations! Your key has been issued.',rate:'Rate the process',thanks:'Thank you!',newApp:'New application (demo)',
+sTitle:'Warden panel',sLead:'Review documents, confirm rooms and issue keys by QR. The time of every action is logged for the KPIs.',scanL:'Enter QR / application code',scanB:'Issue key',
+tabs:{submitted:'To review',docs_rej:'Returned',docs_ok:'Awaiting payment',paid:'Ready for key',key:'Completed'},
+approve:'Documents OK',reject:'Return',reasons:['Poor photo quality','075/u certificate expired','No fluorography','ID card unreadable'],giveKey:'Key issued',noRoom:'no room selected',waiting:'waiting',empty:'This list is empty.',
+scanOk:'Key issued:',scanNo:'No such code.',scanNotPaid:'Payment not made yet.',scanDone:'Key already issued.',
+pTitle:'Process: as-is → to-be',pLead:'The process is drawn in BPMN notation: lanes show who is responsible, rectangles are tasks, diamonds are decisions, circles are start/end.',
+asisT:'As-is: the current paper process',asisD:'The student visits 4 offices at least 5 times, documents are checked by hand, and any mistake means queuing again.',
+tobeT:'To-be: the online process',tobeD:'Room choice and document review run in parallel; payment and contract are online; the student only comes in for the key.',
+impT:'Improvements (Lecture 7: Eliminate / Automate / Simplify / Parallelize)',impP:'Problem (as-is)',impM:'Method',impS:'Solution (to-be)',impK:'KPI',
+imp:[['Separate visit to the dean’s office for a referral','Eliminate','Dean’s office step removed; the application goes straight into the system','Number of visits'],['Documents checked by hand, errors found late','Automate','Required files checked on upload; returned with a reason','Rework rate'],['Room assigned only after review','Parallelize','Reservation runs in parallel with review','Cycle time'],['Going to the bank and bringing the receipt','Automate','Online payment; status updates automatically','Student time'],['Paper contract, different forms','Simplify','One electronic contract + signature','Student time'],['Queue for the key','Simplify','QR + pre-booked time slot','Key handover time']],
+kTitleLive:'KPI: measured results',kSrc:(n,d)=>`Source: timestamps of ${n} applications in the system${d?` (${d} of them simulated)`:''}.`,
+k:['Average cycle','Review waiting time','Rework rate','Satisfaction'],kd:['application → key','application → decision','returned documents','average rating out of 5'],
+cmpT:'As-is vs to-be',cmpD:'Grey — as-is (observation), red — to-be (system measurement).',cmpR:['Student time, min','Number of visits','Cycle, days'],
+dayT:'Keys issued per day (last 7 days)',asisTbl:'As-is measurements (editable)',asisNote:'Sample values — enter your own stopwatch measurements.',colStep:'Step',colMin:'Min',colVis:'Visits',asisDays:'Whole cycle, days',reset:'Reset to sample',
+asis:['Queue and application at dean’s office','Submitting documents to the warden','Room assignment','Payment at the bank','Receipt and contract','Key pickup'],
+funT:'Applications by status',dataT:'Data',dataD:'',
+demo:'Add simulation (14)',clearDemo:'Remove simulation',csv:'Copy log as CSV',copied:'CSV copied — paste it into Excel.',copyFail:'Could not copy.',
+foot:'',
+min:'min',h:'h',d:'d',none:'—'}};
+let L='kz';try{L=localStorage.getItem('dorm.lang')||'kz'}catch(e){}if(!['kz','ru','en'].includes(L))L='kz';
+const P=(kz,ru,en)=>L==='kz'?kz:L==='ru'?ru:en;
+const t=k=>T[L][k];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const FAC=[
+ {n:{kz:'Ақпараттық технологиялар',ru:'Информационные технологии',en:'Information Technology'},s:[{kz:'Бағдарламалық инженерия',ru:'Программная инженерия',en:'Software Engineering'},{kz:'Ақпараттық жүйелер',ru:'Информационные системы',en:'Information Systems'},{kz:'Киберқауіпсіздік',ru:'Кибербезопасность',en:'Cybersecurity'},{kz:'Деректер ғылымы',ru:'Наука о данных',en:'Data Science'},{kz:'Компьютерлік желілер',ru:'Компьютерные сети',en:'Computer Networks'}]},
+ {n:{kz:'Экономика және бизнес',ru:'Экономика и бизнес',en:'Economics and Business'},s:[{kz:'Есеп және аудит',ru:'Учёт и аудит',en:'Accounting and Audit'},{kz:'Қаржы',ru:'Финансы',en:'Finance'},{kz:'Маркетинг',ru:'Маркетинг',en:'Marketing'},{kz:'Менеджмент',ru:'Менеджмент',en:'Management'},{kz:'Логистика',ru:'Логистика',en:'Logistics'}]},
+ {n:{kz:'Инженерия',ru:'Инженерия',en:'Engineering'},s:[{kz:'Құрылыс',ru:'Строительство',en:'Civil Engineering'},{kz:'Электр энергетикасы',ru:'Электроэнергетика',en:'Electrical Power Engineering'},{kz:'Мұнай-газ ісі',ru:'Нефтегазовое дело',en:'Petroleum Engineering'},{kz:'Көлік техникасы',ru:'Транспортная техника',en:'Transport Engineering'}]},
+ {n:{kz:'Педагогика',ru:'Педагогика',en:'Education'},s:[{kz:'Математика мұғалімі',ru:'Учитель математики',en:'Mathematics Teacher'},{kz:'Информатика мұғалімі',ru:'Учитель информатики',en:'Computer Science Teacher'},{kz:'Бастауыш білім',ru:'Начальное образование',en:'Primary Education'},{kz:'Шетел тілі мұғалімі',ru:'Учитель иностранного языка',en:'Foreign Language Teacher'}]},
+ {n:{kz:'Құқық және халықаралық қатынастар',ru:'Право и международные отношения',en:'Law and International Relations'},s:[{kz:'Құқықтану',ru:'Юриспруденция',en:'Jurisprudence'},{kz:'Халықаралық құқық',ru:'Международное право',en:'International Law'},{kz:'Халықаралық қатынастар',ru:'Международные отношения',en:'International Relations'}]},
+ {n:{kz:'Медицина және денсаулық',ru:'Медицина и здоровье',en:'Medicine and Health'},s:[{kz:'Жалпы медицина',ru:'Общая медицина',en:'General Medicine'},{kz:'Мейіргер ісі',ru:'Сестринское дело',en:'Nursing'},{kz:'Фармация',ru:'Фармация',en:'Pharmacy'}]}];
+const KEY='dorm.v1',PRICE=18000,CAP=3,FLOORS=[2,3,4,5],ROOMS=6;
+const ASIS0=[[40,1],[25,1],[30,0],[45,1],[20,1],[15,1]],ASISD0=6;
+let S={apps:[],asis:ASIS0.map(r=>[...r]),asisDays:ASISD0,me:null};
+function load(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&v.apps)S=Object.assign(S,v)}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+load();
+const now=()=>Date.now();
+function dur(ms){if(ms==null||isNaN(ms))return t('none');const m=ms/6e4;if(m<60)return Math.round(m)+' '+t('min');if(m<2880)return (m/60).toFixed(1)+' '+t('h');return (m/1440).toFixed(1)+' '+t('d')}
+const me=()=>S.apps.find(a=>a.id===S.me);
+function hash(s){let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h}
+const roomId=(b,f,r)=>`${b}-${f}0${r}`;
+function base(id){return [1,2,0,2,3,1,2,0][hash(id)%8]}
+function occ(id){return Math.min(CAP,base(id)+S.apps.filter(a=>a.room===id).length)}
+function allRooms(b){const o=[];for(const f of FLOORS)for(let r=1;r<=ROOMS;r++)o.push(roomId(b,f,r));return o}
+
+/* ---------- i18n ---------- */
+function applyLang(){document.documentElement.lang=L==='kz'?'kk':L;document.querySelectorAll('[data-t]').forEach(e=>{const v=t(e.dataset.t);if(typeof v==='string')e.textContent=v});document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===L));renderAll()}
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>{L=b.dataset.l;try{localStorage.setItem('dorm.lang',L)}catch(e){}applyLang()});
+
+/* ---------- routing ---------- */
+const VIEWS=['home','apply','staff','process','kpi'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'home';VIEWS.forEach(x=>$('#v-'+x).hidden=x!==v);document.querySelectorAll('nav a.v').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));renderAll();if(v==='process')drawBP()}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});
+
+/* ---------- home ---------- */
+function renderHome(){
+ const all=[...allRooms('A'),...allRooms('B')];const free=all.reduce((s,r)=>s+CAP-occ(r),0);
+ $('#stFree').textContent=free;$('#stApps').textContent=S.apps.length;
+ const done=S.apps.filter(a=>a.t.key);$('#stCyc').textContent=done.length?dur(done.reduce((s,a)=>s+a.t.key-a.t.submit,0)/done.length):t('none');
+ $('#flow').innerHTML=t('f').map(([a,b])=>`<div><b>${a}</b><span class="small mut">${b}</span></div>`).join('');
+ drawHero();
+}
+const heroSvg=$('#heroSvg');
+function drawHero(){const W=heroSvg.clientWidth,H=heroSvg.clientHeight;if(!W)return;
+ const g=H-34,bw=Math.min(W*.4,260),gap=Math.max(16,W*.06),x0=(W-2*bw-gap)/2,fh=Math.min(54,(g-60)/4.6);
+ let o=`<rect x="0" y="${g}" width="${W}" height="${H-g}" fill="#6b7f5a" opacity=".55"/>`;
+ ['A','B'].forEach((b,bi)=>{const x=x0+bi*(bw+gap),top=g-fh*4-44;
+  o+=`<rect x="${x+6}" y="${top+6}" width="${bw}" height="${g-top}" fill="#000" opacity=".15" rx="4"/><rect x="${x}" y="${top}" width="${bw}" height="${g-top}" fill="#b8432b" rx="4"/><rect x="${x}" y="${top}" width="${bw}" height="10" fill="#8f2f1c"/><rect x="${x-6}" y="${top-8}" width="${bw+12}" height="10" fill="#7a2716" rx="2"/>`;
+  o+=`<text x="${x+bw/2}" y="${top+30}" text-anchor="middle" style="font:800 15px Montserrat;fill:#fff">${t('block')} ${b}</text>`;
+  const ww=(bw-24)/ROOMS;
+  FLOORS.slice().reverse().forEach((f,fi)=>{for(let r=1;r<=ROOMS;r++){const id=roomId(b,f,r),oc=occ(id),wx=x+12+(r-1)*ww+3,wy=top+40+fi*fh;
+   const lit=oc/CAP;o+=`<rect x="${wx}" y="${wy}" width="${ww-6}" height="${fh-14}" rx="3" fill="${lit>0?'#f4b400':'#2b3550'}" opacity="${lit>0?.35+.65*lit:.85}"><title>${id}: ${oc}/${CAP}</title></rect><rect x="${wx}" y="${wy+fh-16}" width="${ww-6}" height="3" fill="#7a2716"/>`}});
+  o+=`<rect x="${x+bw/2-16}" y="${g-34}" width="32" height="34" fill="#3b2418" rx="3"/>`;
+ });
+ const dk=document.documentElement.classList.contains('night');
+ o+=dk?`<circle cx="${W-50}" cy="44" r="18" fill="#f6e7a8"/><circle cx="${W-42}" cy="38" r="16" fill="#0d1530"/>${[[60,30],[120,70],[200,26],[W-120,60],[W-200,30]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.4" fill="#fff" opacity=".8"/>`).join('')}`:`<circle cx="${W-50}" cy="44" r="20" fill="#f4b400" opacity=".9"/>`;
+ heroSvg.innerHTML=o}
+const heroRO=new ResizeObserver(drawHero);heroRO.observe(heroSvg);
+
+/* ---------- student ---------- */
+let draft={files:{},room:null,start:null},floorSel=2,stepStart=now();
+function stepIdx(a){if(!a)return 0;if(!a.room)return 1;if(a.status==='submitted'||a.status==='docs_rej')return 2;if(a.status==='docs_ok')return 3;if(a.status==='signed')return 4;return 5}
+function addActive(a){a.active=(a.active||0)+Math.min(now()-stepStart,15*6e4);stepStart=now()}
+function renderApply(){
+ const a=me(),si=stepIdx(a);
+ $('#steps').innerHTML=t('st').map((s,i)=>`<span class="${i<si||(a&&a.status==='key')?'done':i===si?'on':''}">${i+1}. ${s}</span>`).join('');
+ const B=$('#applyBody');
+ if(!a){if(!draft.start)draft.start=now();B.innerHTML=formHTML();bindForm();return}
+ const head=`<p class="small mut">${t('code')}: <b>${esc(a.code)}</b> · ${esc(a.name)}${a.room?` · ${t('yourRoom')}: <b>${a.room}</b>`:''}</p>`;
+ if(a.status==='docs_rej'){B.innerHTML=head+`<div class="note bad"><b>${t('rejT')}</b><br>${t('rejD')} ${esc(a.reason)}<br>${t('reupload')}</div><div class="f2" style="margin:14px 0">${fileInputs(a.files)}</div><button class="pri" id="resend">${t('resend')}</button>`;bindFiles(a.files);$('#resend').onclick=()=>{addActive(a);a.status='submitted';a.t.resubmit=now();save();renderAll()};return}
+ if(!a.room||a.pick){B.innerHTML=head+roomHTML(a);bindRooms(a);return}
+ if(a.status==='submitted'){B.innerHTML=head+`<div class="card"><h3>${t('waitT')}</h3><p class="mut">${t('waitD')}</p><p>${t('yourRoom')}: <b>${a.room}</b> · ${occ(a.room)}/${CAP}</p><button id="chg">${t('changeRoom')}</button></div>`;$('#chg').onclick=()=>{a.pick=true;save();renderApply()};return}
+ if(a.status==='docs_ok'){B.innerHTML=head+contractHTML(a);bindSig(a);return}
+ if(a.status==='signed'){B.innerHTML=head+payHTML(a);bindPay(a);return}
+ B.innerHTML=head+ticketHTML(a);bindTicket(a);
+}
+function fileInputs(files){return Object.entries(t('docs')).map(([k,n])=>`<div class="file ${files[k]?'ok':''}" id="fb-${k}"><label for="file-${k}">${n}</label><input type="file" id="file-${k}" accept="image/*,.pdf" data-k="${k}"><div class="small mut" id="fn-${k}">${files[k]?'✓ '+esc(files[k]):''}</div></div>`).join('')}
+function bindFiles(files){document.querySelectorAll('input[type=file]').forEach(i=>i.onchange=()=>{const f=i.files[0];if(!f)return;files[i.dataset.k]=f.name+' ('+Math.round(f.size/1024)+' KB)';$('#fn-'+i.dataset.k).textContent='✓ '+files[i.dataset.k];$('#fb-'+i.dataset.k).classList.add('ok');check&&check()})}
+let check=null;
+function formHTML(){return `<form id="af" class="card grid" novalidate>
+<div class="f2"><div><label for="fName">${t('fName')}</label><input id="fName" required autocomplete="name"></div><div><label for="fSid">${t('fSid')}</label><input id="fSid" required inputmode="numeric"></div>
+<div><label for="fFac">${t('fFac')}</label><select id="fFac">${FAC.map((f,i)=>`<option value="${i}">${f.n[L]}</option>`).join('')}</select></div><div><label for="fSpec">${t('fSpec')}</label><select id="fSpec"></select></div>
+<div><label for="fCourse">${t('fCourse')}</label><select id="fCourse">${[1,2,3,4].map(c=>`<option>${c}</option>`).join('')}</select></div>
+<div><label for="fPhone">${t('fPhone')}</label><input id="fPhone" required type="tel" inputmode="tel" autocomplete="tel" value="+7 (7" placeholder="+7 (7__) ___ __ __" maxlength="18"></div><div><label for="fGender">${t('fGender')}</label><select id="fGender"><option value="m">${t('m')}</option><option value="w">${t('w')}</option></select></div>
+<div><label for="fPriv">${t('fPriv')}</label><select id="fPriv">${t('priv').map((p,i)=>`<option value="${i}">${p}</option>`).join('')}</select></div></div>
+<div class="f2">${fileInputs(draft.files)}</div><div id="docStat" class="docstat" role="status" aria-live="polite"></div>
+<label class="row" style="font-weight:400"><input type="checkbox" id="fCons" style="width:22px;min-height:22px"> ${t('consent')}</label>
+<div class="row"><button class="pri" id="fSub">${t('submit')}</button><span class="small" id="fHint" role="status"></span></div></form>`}
+function bindForm(){bindFiles(draft.files);const f=$('#af');
+ const sp=()=>{$('#fSpec').innerHTML=FAC[$('#fFac').value].s.map((x,i)=>`<option value="${i}">${x[L]}</option>`).join('')};sp();$('#fFac').addEventListener('change',sp);
+ const ph=$('#fPhone');let prevN='7';
+ const fmtP=n=>'+7 ('+n.slice(0,3)+(n.length>=3?') ':'')+n.slice(3,6)+(n.length>6?' '+n.slice(6,8):'')+(n.length>8?' '+n.slice(8,10):'');
+ ph.addEventListener('input',e=>{let d=ph.value.replace(/\D/g,'');if(d.startsWith('7')||d.startsWith('8'))d=d.slice(1);if(!d.startsWith('7'))d='7'+d;d=d.slice(0,10);
+  if(e.inputType&&e.inputType.startsWith('delete')&&d===prevN&&d.length>1)d=d.slice(0,-1);prevN=d;ph.value=fmtP(d);ph.setSelectionRange(ph.value.length,ph.value.length)});
+ ph.addEventListener('focus',()=>setTimeout(()=>ph.setSelectionRange(ph.value.length,ph.value.length)));
+ let tried=false;
+ check=()=>{const n=Object.keys(T.kz.docs).filter(k=>draft.files[k]).length,ds=$('#docStat');
+  ds.className='docstat'+(n===4?' ok':'');ds.innerHTML=`<div class="dbar"><i style="width:${n*25}%"></i></div><span>${n===4?'✓ '+t('docsAll'):t('docsLeft')(4-n)} · ${n}/4</span>`;
+  const miss=[];if(!$('#fName').value.trim())miss.push(['fName',t('fName')]);if(!$('#fSid').value.trim())miss.push(['fSid',t('fSid')]);
+  if(ph.value.replace(/\D/g,'').length!==11)miss.push(['fPhone',t('missPh')]);if(n<4)miss.push(['file-'+Object.keys(T.kz.docs).find(k=>!draft.files[k]),t('docsLeft')(4-n)]);if(!$('#fCons').checked)miss.push(['fCons',t('missCons')]);
+  const h=$('#fHint');h.style.color=tried&&miss.length?'var(--bad)':'var(--mut)';h.textContent=miss.length?(tried?t('miss')+' '+miss.map(m=>m[1]).join(', '):''):'';return miss};
+ f.oninput=check;f.onchange=check;
+ check();f.onsubmit=e=>{e.preventDefault();tried=true;const miss=check();if(miss.length){$('#'+miss[0][0]).focus();return}const ts=now();
+  const a={id:'a'+ts,code:'D-'+(1000+Math.floor(Math.random()*9000)),name:$('#fName').value.trim(),sid:$('#fSid').value.trim(),fac:FAC[$('#fFac').value].n[L],spec:FAC[$('#fFac').value].s[$('#fSpec').value][L],course:$('#fCourse').value,phone:$('#fPhone').value.trim(),gender:$('#fGender').value,priv:+$('#fPriv').value,files:{...draft.files},status:'submitted',room:null,rework:0,t:{start:draft.start,submit:ts},active:ts-draft.start,demo:false};
+  S.apps.push(a);S.me=a.id;draft={files:{},start:null};stepStart=now();save();renderAll()}}
+function roomHTML(a){const b=a.gender==='w'?'B':'A';return `<div class="card"><h3>${t('roomT')} — ${t('block')} ${b}</h3><p class="small mut">${t('roomD')}</p>
+<div class="floors" role="group">${FLOORS.map(f=>`<button data-f="${f}" aria-pressed="${f===floorSel}">${f} ${t('floor')}</button>`).join('')}</div>
+<div class="rooms">${Array.from({length:ROOMS},(_,i)=>{const id=roomId(b,floorSel,i+1),o=occ(id)-(a.room===id?1:0),full=o>=CAP;return `<button class="room ${full?'full':''}" data-r="${id}" aria-pressed="${(draft.room||a.room)===id}" ${full?'disabled':''}><b>${id}</b><div class="small mut">${full?t('full'):(CAP-o)+' '+t('free')}</div><div class="beds">${Array.from({length:CAP},(_,j)=>`<i class="${j<o?'t':''}"></i>`).join('')}</div></button>`}).join('')}</div>
+<div class="row" style="margin-top:14px"><button class="pri" id="resv" ${draft.room?'':'disabled'}>${t('reserve')}</button></div></div>`}
+function bindRooms(a){document.querySelectorAll('.floors button').forEach(b=>b.onclick=()=>{floorSel=+b.dataset.f;renderApply()});
+ document.querySelectorAll('.room').forEach(b=>b.onclick=()=>{draft.room=b.dataset.r;renderApply()});
+ $('#resv').onclick=()=>{addActive(a);a.room=draft.room;a.t.room=now();a.pick=false;draft.room=null;save();renderAll()}}
+function contractHTML(a){return `<div class="card grid"><h3>${t('conT')} № ${esc(a.code)}</h3><div class="contract">${L==='kz'?
+`<p><b>1.</b> Университет студент ${esc(a.name)}-ға ${a.room} бөлмесінде бір төсек-орын береді.</p><p><b>2.</b> Тұру ақысы — ${PRICE.toLocaleString('ru')} ₸/ай, мерзімі алдын ала төленеді.</p><p><b>3.</b> Студент ішкі тәртіп ережесін, өрт қауіпсіздігін және тыныштық уақытын (23:00–07:00) сақтайды.</p><p><b>4.</b> Мүлікке келтірілген залал студенттің есебінен өтеледі.</p><p><b>5.</b> Шарт оқу кезеңінің соңына дейін немесе оқудан шыққанда тоқтатылады.</p>`:L==='ru'?
+`<p><b>1.</b> Университет предоставляет студенту ${esc(a.name)} одно место в комнате ${a.room}.</p><p><b>2.</b> Плата — ${PRICE.toLocaleString('ru')} ₸/мес, вносится авансом за период.</p><p><b>3.</b> Студент соблюдает правила внутреннего распорядка, пожарной безопасности и тишины (23:00–07:00).</p><p><b>4.</b> Ущерб имуществу возмещается за счёт студента.</p><p><b>5.</b> Договор действует до конца учебного периода или до отчисления.</p>`:
+`<p><b>1.</b> The University provides student ${esc(a.name)} with one bed in room ${a.room}.</p><p><b>2.</b> The fee is ${PRICE.toLocaleString('ru')} ₸/month, paid in advance for the period.</p><p><b>3.</b> The student follows the dormitory rules, fire safety rules and quiet hours (23:00–07:00).</p><p><b>4.</b> Any damage to property is paid for by the student.</p><p><b>5.</b> The contract is valid until the end of the study period or until expulsion.</p>`}</div>
+<div><label>${t('sign')}</label><canvas class="sig" id="sig"></canvas><button id="sigClr" style="margin-top:8px">${t('clear')}</button></div>
+<label class="row" style="font-weight:400"><input type="checkbox" id="agr" style="width:22px;min-height:22px"> ${t('agree')}</label><div><button class="pri" id="signB" disabled>${t('signBtn')}</button></div></div>`}
+function bindSig(a){const c=$('#sig'),x=c.getContext('2d');let drawn=0,down=false;
+ const fit=()=>{const r=c.getBoundingClientRect();c.width=r.width*devicePixelRatio;c.height=r.height*devicePixelRatio;x.scale(devicePixelRatio,devicePixelRatio);x.lineWidth=2.4;x.lineCap='round';x.strokeStyle=getComputedStyle(document.body).color};fit();
+ const p=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ const upd=()=>$('#signB').disabled=!(drawn>15&&$('#agr').checked);
+ c.onpointerdown=e=>{down=true;c.setPointerCapture(e.pointerId);x.beginPath();x.moveTo(...p(e))};
+ c.onpointermove=e=>{if(!down)return;x.lineTo(...p(e));x.stroke();drawn++;upd()};
+ c.onpointerup=()=>down=false;$('#agr').onchange=upd;
+ $('#sigClr').onclick=()=>{x.clearRect(0,0,c.width,c.height);drawn=0;upd()};
+ $('#signB').onclick=()=>{addActive(a);a.status='signed';a.t.sign=now();save();renderAll()}}
+const MEAL=20000;
+function payHTML(a){return `<div class="card grid"><h3>${t('payT')}</h3><div><label for="per">${t('period')}</label><select id="per"><option value="4">${t('sem')}</option><option value="9">${t('year')}</option></select></div>
+<label class="row" style="font-weight:400"><input type="checkbox" id="meal" checked style="width:22px;min-height:22px"> ${t('mealOpt')}</label>
+<table class="bill"><tbody><tr><td>${t('livT')}</td><td class="n">${PRICE.toLocaleString('ru')} ${t('perM')}</td><td class="n" id="bLiv"></td></tr><tr id="mealRow"><td>${t('mealT')}</td><td class="n">${MEAL.toLocaleString('ru')} ${t('perM')}</td><td class="n" id="bMeal"></td></tr><tr><td colspan="2"><b>${t('total')}</b></td><td class="n"><b id="tot" style="font-size:20px;color:var(--brick)"></b></td></tr></tbody></table>
+<p class="small mut">${t('payNote')}</p><div><button class="pri" id="payB">${t('payBtn')}</button></div></div>`}
+function bindPay(a){const f=v=>v.toLocaleString('ru')+' ₸';const u=()=>{const m=+$('#per').value,ml=$('#meal').checked;$('#bLiv').textContent=f(PRICE*m);$('#bMeal').textContent=ml?f(MEAL*m):'—';$('#mealRow').style.opacity=ml?1:.45;$('#tot').textContent=f(PRICE*m+(ml?MEAL*m:0))};u();$('#per').onchange=u;$('#meal').onchange=u;
+ $('#payB').onclick=()=>{addActive(a);a.months=+$('#per').value;a.meal=$('#meal').checked;a.paid=(PRICE+(a.meal?MEAL:0))*a.months;a.status='paid';a.t.pay=now();save();renderAll()}}
+const SLOTS=['09:00–10:00','10:00–11:00','11:00–12:00','14:00–15:00','15:00–16:00','16:00–17:00'],SCAP=100;
+const dKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+function workDays(){const o=[],d=new Date();d.setHours(12,0,0,0);while(o.length<5){if(d.getDay()%6)o.push(new Date(d));d.setDate(d.getDate()+1)}return o}
+const dLab=k=>{const d=new Date(k+'T12:00');return `${t('wd')[d.getDay()]}, ${String(d.getDate()).padStart(2,'0')}.${String(d.getMonth()+1).padStart(2,'0')}`};
+const booked=(day,sl,ex)=>S.apps.filter(a=>a.id!==ex&&a.slotDay===day&&a.slot===sl&&(a.status==='paid'||a.status==='key')).length;
+let pickDay=null,slotEdit=false;
+function ticketHTML(a){const done=a.status==='key',days=workDays().map(dKey);if(!pickDay||!days.includes(pickDay))pickDay=a.slotDay&&days.includes(a.slotDay)?a.slotDay:days[0];const has=a.slot&&a.slotDay;
+ const picker=!done&&(!has||slotEdit)?`<div class="card" style="margin-top:16px"><h3>${t('pickT')}</h3><p class="small mut">${t('pickD')}</p>
+ <div class="tabs" role="group">${days.map(k=>`<button data-day="${k}" aria-pressed="${k===pickDay}">${dLab(k)}</button>`).join('')}</div>
+ <div class="slots">${SLOTS.map(sl=>{const left=SCAP-booked(pickDay,sl),mine=a.slotDay===pickDay&&a.slot===sl;return `<button class="slot" data-sl="${sl}" aria-pressed="${mine}" ${left<=0&&!mine?'disabled':''}><b>${sl}</b><span class="${left<=10?'low':''}">${left<=0?t('slotFull'):t('slotLeft')(left)}</span><i style="width:${(SCAP-left)/SCAP*100}%"></i></button>`}).join('')}</div></div>`:'';
+ return `<div class="ticket"><div id="qr"></div><div><div class="small mut">${t('tikT')}</div><div class="code">${esc(a.code)}</div><p style="margin:.3em 0">${esc(a.name)} · ${t('block')} ${a.room[0]} · <b>${a.room}</b></p>
+ ${done?`<p class="pill" style="background:color-mix(in srgb,var(--ok) 18%,var(--card));color:var(--ok)">✓ ${t('doneT')}</p>`:`<p class="small mut">${t('tikD')}</p>${has?`<p style="margin:.2em 0">${t('yourSlot')}: <b style="white-space:nowrap">${dLab(a.slotDay)} · ${a.slot}</b> ${slotEdit?'':`<button id="chgSlot" style="min-height:36px;margin-left:6px">${t('change')}</button>`}</p>`:`<p class="pill" style="color:var(--brick)">${t('noSlot')}</p>`}`}</div></div>${picker}
+ ${done?`<div class="card" style="margin-top:16px"><h3>${t('rate')}</h3><div class="stars">${[1,2,3,4,5].map(n=>`<button data-s="${n}" class="${n<=(a.rating||0)?'on':''}" aria-label="${n}">★</button>`).join('')}</div>${a.rating?`<p class="small mut">${t('thanks')}</p>`:''}</div>`:''}
+ <div style="margin-top:16px"><button id="newA">${t('newApp')}</button></div>`}
+function bindTicket(a){const q=$('#qr');if(typeof QRCode!=='undefined'){new QRCode(q,{text:`DORM|${a.code}|${a.room}`,width:160,height:160,correctLevel:QRCode.CorrectLevel.M})}else q.textContent=a.code;
+ document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{pickDay=b.dataset.day;renderApply()});
+ document.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{if(SCAP-booked(pickDay,b.dataset.sl,a.id)<=0)return;a.slotDay=pickDay;a.slot=b.dataset.sl;slotEdit=false;save();renderApply()});
+ const cs=$('#chgSlot');if(cs)cs.onclick=()=>{slotEdit=true;pickDay=a.slotDay;renderApply()};
+ document.querySelectorAll('.stars button').forEach(b=>b.onclick=()=>{a.rating=+b.dataset.s;save();renderApply()});
+ $('#newA').onclick=()=>{S.me=null;save();renderAll()}}
+
+/* ---------- staff ---------- */
+let tab='submitted';
+function renderStaff(){const tabs=t('tabs'),tk=dKey(new Date());$('#today').innerHTML=SLOTS.map(sl=>{const n=booked(tk,sl);return `<div><b>${sl}</b><span class="small mut">${n} / ${SCAP}</span><i style="width:${n/SCAP*100}%"></i></div>`}).join('');
+ $('#sTabs').innerHTML=Object.keys(tabs).map(k=>{const n=S.apps.filter(a=>(k==='docs_ok'?['docs_ok','signed'].includes(a.status):a.status===k)).length;return `<button data-k="${k}" aria-pressed="${k===tab}">${tabs[k]} · ${n}</button>`}).join('');
+ document.querySelectorAll('#sTabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;renderStaff()});
+ const list=S.apps.filter(a=>tab==='docs_ok'?['docs_ok','signed'].includes(a.status):a.status===tab).sort((x,y)=>(x.t.resubmit||x.t.submit)-(y.t.resubmit||y.t.submit));
+ $('#queue').innerHTML=list.length?list.map(a=>{const since=now()-(a.t.resubmit||a.t.submit);
+  let act='';if(a.status==='submitted')act=`<button class="pri" data-ok="${a.id}">${t('approve')}</button><select data-rs="${a.id}" aria-label="${t('reject')}"><option value="">${t('reject')}…</option>${t('reasons').map(r=>`<option>${r}</option>`).join('')}</select>`;
+  if(a.status==='paid')act=`<button class="cob" data-key="${a.id}">${t('giveKey')}</button>`;
+  return `<div class="q"><div><b>${esc(a.name)}</b> <span class="pill">${esc(a.code)}</span>${a.demo?' <span class="pill">sim</span>':''}<div class="small mut">${esc(a.fac)}${a.spec?' · '+esc(a.spec):''} · ${a.course} · ${a.gender==='w'?t('w'):t('m')} · ${esc(a.phone)}${a.priv?` · ${t('priv')[a.priv]}`:''}</div>${a.reason&&a.status==='docs_rej'?`<div class="small" style="color:var(--bad)">${esc(a.reason)}</div>`:''}</div>
+  <div><div class="docs">${Object.entries(t('docs')).map(([k,n])=>`<span title="${esc(a.files[k])}">${a.files[k]?'✓':'✗'} ${n}</span>`).join('')}</div><div class="small mut" style="margin-top:6px">${a.room?`${t('yourRoom')}: <b>${a.room}</b>`:t('noRoom')}${a.slot&&a.status==='paid'?' · '+(a.slotDay?dLab(a.slotDay)+' ':'')+a.slot:''}${a.status!=='key'?` · ${t('waiting')} ${dur(since)}`:` · ${dur(a.t.key-a.t.submit)}`}</div></div>
+  <div class="row">${act}</div></div>`}).join(''):`<p class="mut">${t('empty')}</p>`;
+ document.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{const a=S.apps.find(x=>x.id===b.dataset.ok);a.status='docs_ok';a.t.check=a.t.check||now();a.t.lastCheck=now();save();renderAll()});
+ document.querySelectorAll('[data-rs]').forEach(s=>s.onchange=()=>{if(!s.value)return;const a=S.apps.find(x=>x.id===s.dataset.rs);a.status='docs_rej';a.reason=s.value;a.rework++;a.t.check=a.t.check||now();save();renderAll()});
+ document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>giveKey(S.apps.find(x=>x.id===b.dataset.key)));
+}
+function giveKey(a){a.status='key';a.t.key=now();save();renderAll()}
+$('#scanBtn').onclick=()=>{const v=$('#scan').value.trim().toUpperCase().replace(/^DORM\|/,'').split('|')[0];const a=S.apps.find(x=>x.code===v),m=$('#scanMsg');
+ if(!a){m.style.color='var(--bad)';m.textContent=t('scanNo');return}
+ if(a.status==='key'){m.style.color='var(--mut)';m.textContent=t('scanDone');return}
+ if(a.status!=='paid'){m.style.color='var(--bad)';m.textContent=t('scanNotPaid');return}
+ giveKey(a);m.style.color='var(--ok)';m.textContent=`${t('scanOk')} ${a.code} · ${a.name} · ${a.room}`;$('#scan').value=''};
+$('#scan').onkeydown=e=>{if(e.key==='Enter')$('#scanBtn').click()};
+
+/* ---------- BPMN ---------- */
+function bp(svg,lanes,nodes,edges){const CW=150,LH=110,LX=44,TW=124,TH=54;
+ const N={};nodes.forEach(n=>{N[n.id]={...n,x:LX+30+n.c*CW,y:n.l*LH+LH/2}});
+ const W=LX+60+Math.max(...nodes.map(n=>n.c))*CW+40,H=lanes.length*LH;svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ const hw=n=>n.k==='t'?TW/2:n.k==='g'?22:16,hh=n=>n.k==='t'?TH/2:n.k==='g'?22:16;
+ const ink='var(--ink)',mut='var(--mut)';
+ let o=`<defs><marker id="ar${svg.id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${mut}"/></marker></defs>`;
+ lanes.forEach((l,i)=>{o+=`<rect x="0" y="${i*LH}" width="${W}" height="${LH}" fill="${i%2?'var(--soft)':'transparent'}" stroke="var(--line)"/><rect x="0" y="${i*LH}" width="${LX-10}" height="${LH}" fill="var(--brick)" opacity=".9"/><text transform="translate(${(LX-10)/2+4},${i*LH+LH/2}) rotate(-90)" text-anchor="middle" style="fill:#fff;font-weight:600">${l}</text>`});
+ edges.forEach(([a,b,lab])=>{a=N[a];b=N[b];let d,lx,ly;
+  if(b.c>a.c){const sx=a.x+hw(a),ex=b.x-hw(b);if(a.l===b.l)d=`M${sx} ${a.y}H${ex}`;else{const mx=sx+(ex-sx)/2;d=`M${sx} ${a.y}H${mx}V${b.y}H${ex}`}lx=sx+6;ly=a.y-6}
+  else if(b.c===a.c){const dn=b.l>a.l;d=`M${a.x} ${a.y+(dn?hh(a):-hh(a))}V${b.y+(dn?-hh(b):hh(b))}`;lx=a.x+6;ly=a.y+(dn?hh(a)+14:-hh(a)-6)}
+  else{const up=b.l<a.l,yy=up?a.y-hh(a)-14:a.y+hh(a)+16;d=`M${a.x} ${a.y+(up?-hh(a):hh(a))}V${yy}H${b.x}V${b.y+(yy>b.y?hh(b):-hh(b))}`;lx=a.x+6;ly=yy-4}
+  o+=`<path d="${d}" fill="none" stroke="${mut}" stroke-width="1.6" marker-end="url(#ar${svg.id})"/>`;if(lab)o+=`<text x="${lx}" y="${ly}" style="font-size:11px;font-weight:600;fill:var(--cob)">${lab}</text>`});
+ Object.values(N).forEach(n=>{if(n.k==='s'||n.k==='e')o+=`<circle cx="${n.x}" cy="${n.y}" r="16" fill="var(--card)" stroke="${n.k==='e'?'var(--brick)':ink}" stroke-width="${n.k==='e'?4:1.6}"/>`;
+  else if(n.k==='g')o+=`<path d="M${n.x} ${n.y-22}L${n.x+22} ${n.y}L${n.x} ${n.y+22}L${n.x-22} ${n.y}z" fill="var(--card)" stroke="var(--sun)" stroke-width="2"/><text x="${n.x}" y="${n.y+5}" text-anchor="middle" style="font-weight:700">×</text>`;
+  else o+=`<rect x="${n.x-TW/2}" y="${n.y-TH/2}" width="${TW}" height="${TH}" rx="9" fill="var(--card)" stroke="${n.sys?'var(--cob)':ink}" stroke-width="1.4"/>`;
+  if(n.t){const words=n.t.split(' '),lines=[];let cur='';const max=n.k==='t'?17:20;words.forEach(w=>{if((cur+' '+w).trim().length>max){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()});lines.push(cur);
+   const ty=n.k==='t'?n.y-(lines.length-1)*7+4:n.y+(n.k==='g'?34:30);o+=lines.map((l,i)=>`<text x="${n.x}" y="${ty+i*14}" text-anchor="middle">${esc(l)}</text>`).join('')}});
+ svg.innerHTML=o}
+function drawBP(){
+ bp($('#bpAsis'),P(['Студент','Деканат','Комендант','Банк'],['Студент','Деканат','Комендант','Банк'],['Student','Dean','Warden','Bank']),[
+  {id:'s',k:'s',l:0,c:0},{id:'a1',k:'t',l:0,c:1,t:P('Деканатқа өтініш апару','Отнести заявление в деканат','Take application to dean’s office')},{id:'a2',k:'t',l:1,c:2,t:P('Өтінішті қарау','Рассмотреть заявление','Review application')},{id:'g1',k:'g',l:1,c:3,t:P('Орын бар ма?','Есть места?','Beds available?')},
+  {id:'x1',k:'t',l:0,c:3,t:P('Бас тарту туралы білу','Узнать об отказе','Learn of refusal')},{id:'e0',k:'e',l:0,c:4},{id:'a3',k:'t',l:1,c:4,t:P('Жолдама беру','Выдать направление','Issue referral')},{id:'a4',k:'t',l:0,c:5,t:P('Құжаттарды тапсыру','Сдать документы','Submit documents')},
+  {id:'a5',k:'t',l:2,c:6,t:P('Қолмен тексеру','Проверить вручную','Check by hand')},{id:'g2',k:'g',l:2,c:7,t:P('Толық па?','Всё верно?','Complete?')},{id:'a6',k:'t',l:2,c:8,t:P('Бөлме тағайындау','Назначить комнату','Assign room')},
+  {id:'a7',k:'t',l:3,c:9,t:P('Банкте төлеу','Оплатить в банке','Pay at the bank')},{id:'a8',k:'t',l:0,c:10,t:P('Түбіртекті әкелу','Принести квитанцию','Bring the receipt')},{id:'a9',k:'t',l:2,c:11,t:P('Келісімшарт, кілт беру','Договор, выдать ключ','Contract, issue key')},{id:'e',k:'e',l:0,c:12}],
+  [['s','a1'],['a1','a2'],['a2','g1'],['g1','x1',P('Жоқ','Нет','No')],['x1','e0'],['g1','a3',P('Иә','Да','Yes')],['a3','a4'],['a4','a5'],['a5','g2'],['g2','a4',P('Жоқ','Нет','No')],['g2','a6',P('Иә','Да','Yes')],['a6','a7'],['a7','a8'],['a8','a9'],['a9','e']]);
+ bp($('#bpTobe'),P(['Студент','Жүйе','Комендант'],['Студент','Система','Комендант'],['Student','System','Warden']),[
+  {id:'s',k:'s',l:0,c:0},{id:'b1',k:'t',l:0,c:1,t:P('Онлайн өтінім, құжат жүктеу','Онлайн-заявка, загрузка документов','Online application, upload documents')},{id:'b2',k:'t',l:0,c:2,t:P('Бөлмені броньдау','Бронь комнаты','Reserve room')},{id:'b3',k:'t',l:2,c:2,t:P('Құжаттарды тексеру','Проверка документов','Review documents')},
+  {id:'g',k:'g',l:2,c:3,t:P('Дұрыс па?','Верно?','Correct?')},{id:'n',k:'t',l:1,c:3,sys:1,t:P('Себебін хабарлау','Сообщить причину','Notify the reason')},{id:'b4',k:'t',l:0,c:4,t:P('Е-келісімшарт, қолтаңба','Э-договор, подпись','E-contract, signature')},{id:'b5',k:'t',l:0,c:5,t:P('Онлайн төлем','Онлайн-оплата','Online payment')},
+  {id:'b6',k:'t',l:1,c:6,sys:1,t:P('QR билет жасау','Создать QR-билет','Generate QR ticket')},{id:'b7',k:'t',l:2,c:7,t:P('QR скан, кілт беру','Скан QR, выдача ключа','Scan QR, issue key')},{id:'e',k:'e',l:0,c:8}],
+  [['s','b1'],['b1','b2'],['b1','b3'],['b3','g'],['g','n',P('Жоқ','Нет','No')],['n','b1'],['g','b4',P('Иә','Да','Yes')],['b4','b5'],['b5','b6'],['b6','b7'],['b7','e']]);
+ $('#impBody').innerHTML=t('imp').map(r=>`<tr>${r.map((c,i)=>`<td>${i===1?`<span class="pill">${c}</span>`:c}</td>`).join('')}</tr>`).join('')}
+
+/* ---------- KPI ---------- */
+const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+function renderKpi(){const A=S.apps,done=A.filter(a=>a.t.key),chk=A.filter(a=>a.t.check),demo=A.filter(a=>a.demo).length;
+ $('#kTitle').textContent=t('kTitleLive');$('#kSrc').textContent=t('kSrc')(A.length,demo);
+ const cyc=avg(done.map(a=>a.t.key-a.t.submit)),wt=avg(chk.map(a=>a.t.check-a.t.submit)),rw=chk.length?Math.round(100*chk.filter(a=>a.rework>0).length/chk.length):null,rt=avg(A.filter(a=>a.rating).map(a=>a.rating));
+ const vals=[dur(cyc),dur(wt),rw==null?t('none'):rw+'%',rt==null?t('none'):rt.toFixed(1)];
+ $('#kpis').innerHTML=t('k').map((k,i)=>`<div class="card"><span class="small mut">${k}</span><b>${vals[i]}</b><span class="small mut">${t('kd')[i]}</span></div>`).join('');
+ const d0=new Date();d0.setHours(0,0,0,0);const days=Array.from({length:7},(_,i)=>{const s=d0.getTime()-(6-i)*864e5;return[new Date(s),done.filter(a=>a.t.key>=s&&a.t.key<s+864e5).length]});const mx=Math.max(1,...days.map(d=>d[1]));
+ $('#days').innerHTML=days.map(([d,n])=>`<div><span>${n}</span><i style="height:${n/mx*100}%;min-height:${n?4:1}px"></i><span>${d.getDate()}.${String(d.getMonth()+1).padStart(2,'0')}</span></div>`).join('');
+ const tabs=t('tabs'),tot=Math.max(1,A.length);$('#funnel').innerHTML=Object.keys(tabs).map(k=>{const n=A.filter(a=>k==='docs_ok'?['docs_ok','signed'].includes(a.status):a.status===k).length;return `<div class="small" style="margin:6px 0">${tabs[k]} · <b>${n}</b><div class="bar b" style="width:${Math.max(2,n/tot*100)}%;height:10px;padding:0;background:var(--cob)"></div></div>`}).join('')}
+$('#demoBtn').onclick=()=>{const nm=['Айдана С.','Нұрлан Қ.','Дана Ж.','Ерасыл Т.','Әсем Б.','Арман Ө.','Мадина Н.','Бекзат А.','Томирис Е.','Алихан М.','Жанель Р.','Дәулет С.','Аружан К.','Санжар И.'];
+ const r=(a,b)=>a+Math.random()*(b-a),H=36e5;
+ nm.forEach((n,i)=>{const sub=now()-r(.3,7)*864e5,g=i%2?'w':'m';const a={id:'sim'+sub+i,code:'D-'+(2000+i*37),name:n,sid:'2300'+i,fac:FAC[i%5].n[L],spec:FAC[i%5].s[i%3][L],course:String(1+i%4),phone:'+7 700 000 00 '+String(i).padStart(2,'0'),gender:g,priv:0,files:Object.fromEntries(Object.keys(T.kz.docs).map(k=>[k,k+'.jpg'])),rework:0,t:{submit:sub},active:r(8,16)*6e4,demo:true,status:'submitted',room:null};
+  let tt=sub+r(.3,3)*H;a.room=allRooms(g==='w'?'B':'A').find(x=>occ(x)<CAP);a.t.room=sub+r(5,20)*6e4;
+  if(tt>now()){S.apps.push(a);return}a.t.check=tt;if(Math.random()<.2){a.rework=1;tt+=r(2,10)*H;a.t.resubmit=tt}
+  if(tt>now()){a.status='docs_rej';a.reason=T[L].reasons[0];S.apps.push(a);return}a.status='docs_ok';tt+=r(.5,8)*H;if(tt>now()){S.apps.push(a);return}
+  a.t.sign=tt;a.status='signed';tt+=r(2,30)*6e4;a.t.pay=tt;a.status='paid';a.slotDay=dKey(new Date());a.slot=SLOTS[i%SLOTS.length];tt+=r(3,22)*H;if(tt>now()){S.apps.push(a);return}
+  a.t.key=tt;a.status='key';a.rating=Math.random()<.7?5:4;S.apps.push(a)});save();renderAll()};
+$('#clearDemo').onclick=()=>{S.apps=S.apps.filter(a=>!a.demo);save();renderAll()};
+$('#csvBtn').onclick=async()=>{const iso=v=>v?new Date(v).toLocaleString('ru'):'';const rows=[['code','name','status','room','rework','submit','check','sign','pay','key','cycle_min','active_min','rating','simulated']].concat(S.apps.map(a=>[a.code,a.name,a.status,a.room||'',a.rework,iso(a.t.submit),iso(a.t.check),iso(a.t.sign),iso(a.t.pay),iso(a.t.key),a.t.key?Math.round((a.t.key-a.t.submit)/6e4):'',Math.round((a.active||0)/6e4),a.rating||'',a.demo?1:0]));
+ const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\n');try{await navigator.clipboard.writeText(csv);$('#dataMsg').textContent=t('copied')}catch(e){$('#dataMsg').textContent=t('copyFail')}};
+
+function renderAll(){const v=location.hash.slice(1)||'home';if(v==='home')renderHome();if(v==='apply')renderApply();if(v==='staff')renderStaff();if(v==='kpi')renderKpi();if(v==='process')drawBP()}
+addEventListener('storage',e=>{if(e.key===KEY){load();const v=location.hash.slice(1);if(v!=='apply'||!document.activeElement||document.activeElement.tagName!=='INPUT')renderAll()}});
+setInterval(()=>{if(location.hash==='#staff')renderStaff()},30000);
+const tb=$('#themeBtn'),root=document.documentElement;let TH=null;
+ try{const o=JSON.parse(localStorage.getItem('dorm.theme2'));if(o&&Date.now()-o.at<6*36e5)TH=o.v}catch(e){}
+ const byClock=()=>{const h=new Date().getHours();return h>=19||h<7};
+ const curDark=()=>TH?TH==='dark':byClock();
+ function setTheme(){const d=curDark();root.style.colorScheme=d?'dark':'light';root.dataset.theme=d?'dark':'light';root.classList.toggle('night',d);tb.classList.toggle('dark',d);
+  tb.setAttribute('aria-label',d?P('Жарық режимге ауысу','Включить светлую тему','Switch to light mode'):P('Қараңғы режимге ауысу','Включить тёмную тему','Switch to dark mode'));tb.title=tb.getAttribute('aria-label');drawHero()}
+ tb.onclick=()=>{TH=curDark()?'light':'dark';try{localStorage.setItem('dorm.theme2',JSON.stringify({v:TH,at:Date.now()}))}catch(e){}setTheme();renderAll()};
+ setInterval(()=>{if(!TH||curDark()!==root.classList.contains('night'))setTheme()},60000);
+ setTheme();
+applyLang();route();
+}
+</script>
+</body>
+</html>
